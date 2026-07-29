@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kahawa Scan — Coffee Field Diagnostics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#221A12;
+    --ink-soft:#4A3F30;
+    --forest:#1F3A2B;
+    --forest-deep:#152A1F;
+    --forest-light:#4C7357;
+    --parchment:#F1EAD6;
+    --parchment-dim:#E7DFC7;
+    --soil:#7A5C3E;
+    --soil-light:#B99C74;
+    --cherry:#A32F39;
+    --cherry-light:#F3D9D6;
+    --gold:#BF8B2E;
+    --gold-light:#F3E4BF;
+    --mist:#DCE3D5;
+    --line:#CFC5A8;
+    --shadow: 0 10px 30px rgba(21,42,31,0.18);
+    --radius: 14px;
+    --font-display: 'Fraunces', serif;
+    --font-body: 'Public Sans', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(circle at 1px 1px, rgba(31,58,43,0.07) 1px, transparent 1px) 0 0/22px 22px,
+      var(--parchment);
+    color:var(--ink);
+    font-family:var(--font-body);
+    line-height:1.5;
+    min-height:100vh;
+  }
+  a{color:inherit;}
+  button{font-family:inherit;cursor:pointer;}
+  h1,h2,h3,h4{font-family:var(--font-display);margin:0 0 .4em;color:var(--forest-deep);}
+  p{margin:0 0 .8em;}
+  .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}
+  :focus-visible{outline:3px solid var(--gold);outline-offset:2px;}
+
+  /* ---------- Top bar ---------- */
+  .topbar{
+    position:sticky;top:0;z-index:50;
+    background:linear-gradient(180deg, var(--forest) 0%, var(--forest-deep) 100%);
+    color:var(--parchment);
+    box-shadow:0 4px 14px rgba(0,0,0,0.18);
+  }
+  .topbar-inner{
+    max-width:1180px;margin:0 auto;padding:0 20px;
+    display:flex;align-items:center;gap:18px;height:64px;
+  }
+  .brand{display:flex;align-items:center;gap:10px;font-family:var(--font-display);font-weight:700;font-size:1.25rem;letter-spacing:.2px;white-space:nowrap;}
+  .brand svg{flex:none;}
+  .brand small{display:block;font-family:var(--font-mono);font-weight:400;font-size:.58rem;letter-spacing:.14em;text-transform:uppercase;color:var(--mist);opacity:.8;}
+  nav.tabs{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none;}
+  nav.tabs::-webkit-scrollbar{display:none;}
+  .tab-btn{
+    background:transparent;border:1px solid transparent;color:var(--mist);
+    padding:9px 14px;border-radius:999px;font-size:.86rem;font-weight:600;
+    white-space:nowrap;transition:background .15s,color .15s,border-color .15s;
+  }
+  .tab-btn:hover{background:rgba(241,234,214,0.08);}
+  .tab-btn.active{background:var(--parchment);color:var(--forest-deep);border-color:var(--parchment);}
+
+  main{max-width:1180px;margin:0 auto;padding:32px 20px 80px;}
+  .view{display:none;animation:fadein .25s ease;}
+  .view.active{display:block;}
+  @keyframes fadein{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+
+  .eyebrow{
+    font-family:var(--font-mono);font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--forest-light);font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:8px;
+  }
+  .eyebrow::before{content:"";width:22px;height:1px;background:var(--forest-light);}
+
+  /* ---------- Scan console (hero / signature element) ---------- */
+  .console{
+    background:var(--forest-deep);
+    color:var(--parchment);
+    border-radius:20px;
+    padding:28px;
+    position:relative;
+    overflow:hidden;
+    box-shadow:var(--shadow);
+    background-image:
+      linear-gradient(180deg, var(--forest-deep), #0f2117);
+  }
+  .console::before{
+    content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+    background-image: radial-gradient(circle, rgba(241,234,214,0.06) 1px, transparent 1px);
+    background-size:16px 16px;
+  }
+  .console-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;position:relative;}
+  .console-head h1{color:var(--parchment);font-size:clamp(1.5rem,3vw,2.15rem);max-width:640px;}
+  .console-head p{color:var(--mist);max-width:520px;}
+  .console-meta{font-family:var(--font-mono);font-size:.72rem;color:var(--soil-light);text-align:right;line-height:1.7;}
+
+  .scan-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:22px;margin-top:24px;position:relative;}
+  @media (max-width:820px){.scan-grid{grid-template-columns:1fr;}}
+
+  .dropzone{
+    border:2px dashed rgba(241,234,214,0.35);
+    border-radius:16px;
+    min-height:280px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;gap:10px;padding:24px;
+    background:rgba(241,234,214,0.03);
+    transition:border-color .15s, background .15s;
+    cursor:pointer;
+  }
+  .dropzone.drag{border-color:var(--gold);background:rgba(191,139,46,0.08);}
+  .dropzone img{max-width:100%;max-height:260px;border-radius:10px;object-fit:contain;}
+  .dz-icon{opacity:.85;}
+  .dz-title{font-weight:600;font-size:1rem;}
+  .dz-sub{font-size:.82rem;color:var(--mist);opacity:.75;}
+  .file-input{display:none;}
+
+  .console-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;}
+  .btn{
+    border-radius:999px;padding:11px 20px;font-weight:700;font-size:.9rem;border:1px solid transparent;
+    transition:transform .12s, box-shadow .12s, background .15s, opacity .15s;
+  }
+  .btn:active{transform:scale(.97);}
+  .btn-primary{background:var(--gold);color:#2A1E08;}
+  .btn-primary:hover{box-shadow:0 6px 18px rgba(191,139,46,0.35);}
+  .btn-primary:disabled{opacity:.45;cursor:not-allowed;box-shadow:none;}
+  .btn-ghost{background:transparent;color:var(--parchment);border-color:rgba(241,234,214,0.35);}
+  .btn-ghost:hover{background:rgba(241,234,214,0.08);}
+  .btn-dark{background:var(--forest);color:var(--parchment);}
+  .btn-dark:hover{background:var(--forest-light);}
+  .btn-danger{background:transparent;color:var(--cherry);border-color:var(--cherry);}
+  .btn-danger:hover{background:var(--cherry);color:#fff;}
+  .btn-sm{padding:7px 14px;font-size:.78rem;}
+
+  /* ---------- Readout ticket ---------- */
+  .readout{
+    background:var(--parchment);color:var(--ink);border-radius:14px;padding:20px;
+    position:relative;min-height:280px;display:flex;flex-direction:column;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .readout-empty{margin:auto;text-align:center;color:var(--ink-soft);opacity:.7;font-size:.9rem;max-width:260px;}
+  .readout-loading{margin:auto;text-align:center;font-family:var(--font-mono);font-size:.82rem;color:var(--forest);}
+  .pulse-dot{width:10px;height:10px;border-radius:50%;background:var(--gold);display:inline-block;margin-right:8px;animation:pulse 1s infinite ease-in-out;}
+  @keyframes pulse{0%,100%{opacity:.3;}50%{opacity:1;}}
+
+  .stamp{
+    display:inline-flex;align-items:center;gap:6px;
+    font-family:var(--font-mono);font-weight:700;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;
+    border:2px solid currentColor;border-radius:6px;padding:4px 10px;transform:rotate(-2deg);
+    width:fit-content;
+  }
+  .stamp.cat-pest{color:var(--cherry);}
+  .stamp.cat-disease{color:#7A2B4E;}
+  .stamp.cat-nutrient_deficiency{color:var(--gold);}
+  .stamp.cat-healthy{color:var(--forest);}
+  .stamp.cat-inconclusive{color:var(--soil);}
+
+  .readout-title{font-family:var(--font-display);font-size:1.4rem;margin:10px 0 2px;}
+  .readout-sci{font-style:italic;color:var(--ink-soft);font-size:.85rem;margin-bottom:10px;}
+  .readout-metrics{display:flex;gap:18px;font-family:var(--font-mono);font-size:.74rem;color:var(--ink-soft);margin-bottom:12px;flex-wrap:wrap;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);padding:8px 0;}
+  .readout-metrics b{color:var(--ink);display:block;font-size:.95rem;font-family:var(--font-body);}
+  .readout-block{margin-bottom:10px;}
+  .readout-block h4{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--forest);margin-bottom:5px;font-family:var(--font-mono);font-weight:600;}
+  .readout-block ul{margin:0;padding-left:18px;}
+  .readout-block li{margin-bottom:3px;font-size:.9rem;}
+  .farmer-note{background:var(--mist);border-radius:10px;padding:10px 12px;font-size:.9rem;margin-top:8px;}
+  .readout-actions{margin-top:auto;padding-top:12px;display:flex;gap:8px;flex-wrap:wrap;}
+  .error-box{background:var(--cherry-light);color:var(--cherry);border-radius:10px;padding:12px 14px;font-size:.88rem;margin:auto;}
+
+  /* ---------- Section headers ---------- */
+  .section-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:44px 0 20px;}
+  .section-head h2{font-size:1.6rem;}
+  .filter-row{display:flex;gap:8px;flex-wrap:wrap;}
+  .chip{
+    border:1px solid var(--line);background:#fff;color:var(--ink-soft);
+    padding:7px 14px;border-radius:999px;font-size:.82rem;font-weight:600;
+  }
+  .chip.active{background:var(--forest);color:var(--parchment);border-color:var(--forest);}
+
+  /* ---------- Guide cards ---------- */
+  .guide-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;}
+  .guide-card{
+    background:#fff;border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);
+    border-top:5px solid var(--soil);display:flex;flex-direction:column;gap:8px;
+  }
+  .guide-card.cat-pest{border-top-color:var(--cherry);}
+  .guide-card.cat-disease{border-top-color:#7A2B4E;}
+  .guide-card.cat-nutrient{border-top-color:var(--gold);}
+  .card-top{display:flex;align-items:center;gap:10px;}
+  .card-icon{flex:none;width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--mist);}
+  .guide-card.cat-pest .card-icon{background:var(--cherry-light);}
+  .guide-card.cat-disease .card-icon{background:#F3DCE6;}
+  .guide-card.cat-nutrient .card-icon{background:var(--gold-light);}
+  .card-top h3{font-size:1.05rem;margin:0;}
+  .card-top .sci{font-size:.76rem;font-style:italic;color:var(--ink-soft);}
+  .guide-card .tag{font-family:var(--font-mono);font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:var(--soil);}
+  .guide-card details summary{cursor:pointer;font-size:.84rem;font-weight:600;color:var(--forest);list-style:none;display:flex;align-items:center;gap:6px;}
+  .guide-card details summary::-webkit-details-marker{display:none;}
+  .guide-card details summary::before{content:"+";font-family:var(--font-mono);}
+  .guide-card details[open] summary::before{content:"−";}
+  .guide-card details{border-top:1px dashed var(--line);padding-top:8px;margin-top:2px;}
+  .guide-card h5{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);margin:8px 0 3px;font-family:var(--font-mono);}
+  .guide-card ul{margin:0 0 4px;padding-left:16px;font-size:.85rem;}
+
+  /* ---------- Notes ---------- */
+  .notes-layout{display:grid;grid-template-columns:340px 1fr;gap:22px;align-items:start;}
+  @media (max-width:860px){.notes-layout{grid-template-columns:1fr;}}
+  .note-form{background:#fff;border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);position:sticky;top:84px;}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-family:var(--font-mono);font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--forest);margin-bottom:5px;font-weight:600;}
+  .field input, .field select, .field textarea{
+    width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-family:var(--font-body);font-size:.92rem;background:var(--parchment-dim);color:var(--ink);
+  }
+  .field textarea{min-height:120px;resize:vertical;}
+  .note-list{display:flex;flex-direction:column;gap:14px;}
+  .note-card{background:#fff;border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);}
+  .note-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+  .note-card h3{font-size:1.1rem;margin-bottom:2px;}
+  .note-meta{font-family:var(--font-mono);font-size:.7rem;color:var(--soil);}
+  .note-body{white-space:pre-wrap;font-size:.9rem;margin-top:10px;color:var(--ink-soft);}
+  .note-actions{display:flex;gap:8px;margin-top:12px;}
+  .empty-state{text-align:center;padding:60px 20px;color:var(--ink-soft);}
+  .empty-state svg{opacity:.5;margin-bottom:10px;}
+
+  /* ---------- History ---------- */
+  .history-list{display:flex;flex-direction:column;gap:12px;}
+  .history-item{background:#fff;border-radius:12px;padding:14px 16px;display:flex;gap:14px;align-items:center;box-shadow:var(--shadow);}
+  .history-thumb{width:56px;height:56px;border-radius:8px;object-fit:cover;flex:none;background:var(--mist);}
+  .history-info{flex:1;min-width:0;}
+  .history-info h4{margin:0;font-size:.98rem;}
+  .history-info span{font-family:var(--font-mono);font-size:.72rem;color:var(--soil);}
+
+  footer{text-align:center;padding:26px 20px;font-size:.78rem;color:var(--ink-soft);font-family:var(--font-mono);}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+        <circle cx="13" cy="13" r="12" stroke="#F1EAD6" stroke-width="1.4"/>
+        <path d="M13 6 C9 8, 9 12, 13 13 C17 14, 17 18, 13 20" stroke="#BF8B2E" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      </svg>
+      <span>Kahawa Scan<small>Field diagnostics for coffee agronomists</small></span>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab-btn active" data-tab="scan">Scan</button>
+      <button class="tab-btn" data-tab="guide">Field Guide</button>
+      <button class="tab-btn" data-tab="notes">Farmer Notes</button>
+      <button class="tab-btn" data-tab="history">History</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <!-- ================= SCAN VIEW ================= -->
+  <section class="view active" id="view-scan">
+    <div class="console">
+      <div class="console-head">
+        <div>
+          <h1>Scan a bush, leaf or berry — get a field diagnosis</h1>
+          <p>Upload or capture a photo from the farm. The console reads visible symptoms and returns a structured diagnosis covering nutrient deficiencies, pests and disease — with plain-language guidance you can relay to the farmer on the spot.</p>
+        </div>
+        <div class="console-meta" id="consoleClock">STATION READY</div>
+      </div>
+
+      <div class="scan-grid">
+        <div>
+          <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload or capture a coffee plant photo">
+            <div id="dzContent">
+              <svg class="dz-icon" width="42" height="42" viewBox="0 0 42 42" fill="none">
+                <rect x="4" y="10" width="34" height="24" rx="4" stroke="#F1EAD6" stroke-width="1.6"/>
+                <circle cx="21" cy="22" r="7" stroke="#BF8B2E" stroke-width="1.6"/>
+                <path d="M15 10 L18 6 H24 L27 10" stroke="#F1EAD6" stroke-width="1.6"/>
+              </svg>
+              <div class="dz-title">Drop a photo here, or tap to choose</div>
+              <div class="dz-sub">Leaves, berries, branches or whole bush · JPG/PNG · camera supported on mobile</div>
+            </div>
+          </div>
+          <input class="file-input" type="file" id="fileInput" accept="image/*" capture="environment">
+          <div class="console-actions">
+            <button class="btn btn-primary" id="analyzeBtn" disabled>Run diagnosis</button>
+            <button class="btn btn-ghost" id="clearBtn">Clear photo</button>
+          </div>
+        </div>
+
+        <div class="readout" id="readout">
+          <div class="readout-empty">
+            <svg width="34" height="34" viewBox="0 0 34 34" fill="none" style="margin-bottom:8px;">
+              <path d="M17 4 L17 30 M4 17 L30 17" stroke="#7A5C3E" stroke-width="1.3" stroke-dasharray="2 4"/>
+              <circle cx="17" cy="17" r="13" stroke="#7A5C3E" stroke-width="1.3"/>
+            </svg>
+            <div>No scan yet. Load a photo and run diagnosis to see the field readout here.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FIELD GUIDE VIEW ================= -->
+  <section class="view" id="view-guide">
+    <div class="eyebrow">Reference library</div>
+    <div class="section-head">
+      <h2>Field guide</h2>
+      <div class="filter-row" id="guideFilters">
+        <button class="chip active" data-filter="all">All</button>
+        <button class="chip" data-filter="nutrient">Nutrient deficiencies</button>
+        <button class="chip" data-filter="pest">Pests</button>
+        <button class="chip" data-filter="disease">Diseases</button>
+      </div>
+    </div>
+    <div class="guide-grid" id="guideGrid"></div>
+  </section>
+
+  <!-- ================= NOTES VIEW ================= -->
+  <section class="view" id="view-notes">
+    <div class="eyebrow">Training materials</div>
+    <div class="section-head"><h2>Farmer notes &amp; guides</h2></div>
+    <div class="notes-layout">
+      <form class="note-form" id="noteForm">
+        <h3 style="font-size:1.05rem;">New note</h3>
+        <div class="field">
+          <label for="noteTitle">Title</label>
+          <input id="noteTitle" required placeholder="e.g. Spotting berry borer early">
+        </div>
+        <div class="field">
+          <label for="noteCategory">Category</label>
+          <select id="noteCategory">
+            <option value="Nutrition">Nutrition</option>
+            <option value="Pests">Pests</option>
+            <option value="Disease">Disease</option>
+            <option value="General practice">General practice</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="noteBody">Guidance for the farmer</label>
+          <textarea id="noteBody" required placeholder="Write the training note in plain, practical language..."></textarea>
+        </div>
+        <div class="field">
+          <label for="noteTags">Tags (comma separated)</label>
+          <input id="noteTags" placeholder="e.g. berry borer, harvest, traps">
+        </div>
+        <button type="submit" class="btn btn-dark" style="width:100%;">Save note</button>
+      </form>
+      <div>
+        <div class="note-list" id="noteList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= HISTORY VIEW ================= -->
+  <section class="view" id="view-history">
+    <div class="eyebrow">Past scans</div>
+    <div class="section-head"><h2>Scan history</h2></div>
+    <div class="history-list" id="historyList"></div>
+  </section>
+
+</main>
+
+<footer>KAHAWA SCAN · FIELD DIAGNOSTIC CONSOLE · FOR AGRONOMIST USE — VERIFY DIAGNOSES AGAINST LOCAL EXTENSION GUIDANCE BEFORE TREATMENT</footer>
+
+<script>
+/* ======================= DATA: FIELD GUIDE ======================= */
+const GUIDE_DATA = [
+  // NUTRIENT DEFICIENCIES
+  {cat:'nutrient', name:'Nitrogen (N) Deficiency', sci:null,
+   symptoms:['Uniform yellowing (chlorosis) starting on older, lower leaves','Pale green new growth','Reduced shoot growth and smaller leaves','Heavy crop load worsens symptoms'],
+   conditions:['Sandy or leached soils','Low soil organic matter','Under-fertilised plots, especially after a heavy harvest'],
+   management:['Apply split doses of nitrogen fertiliser (e.g. CAN or urea) timed with rainfall','Mulch with organic matter to build soil nitrogen over time','Avoid single large doses which can scorch roots']},
+  {cat:'nutrient', name:'Phosphorus (P) Deficiency', sci:null,
+   symptoms:['Dark green to dull purplish leaves','Stunted growth and thin stems','Poor root and flower development','Delayed maturity'],
+   conditions:['Acidic, phosphorus-fixing soils common in highland volcanic areas','Young plantings with underdeveloped root systems'],
+   management:['Apply DAP or rock phosphate at planting or early growth stages','Correct soil pH with lime if strongly acidic','Band-place fertiliser near the root zone rather than broadcasting']},
+  {cat:'nutrient', name:'Potassium (K) Deficiency', sci:null,
+   symptoms:['Yellowing and scorching along the margins and tips of older leaves','Necrotic (dead, brown) leaf edges','Weak branches, poor bean filling'],
+   conditions:['Sandy soils with low K reserves','High-yielding varieties under heavy bearing load without replenishment'],
+   management:['Apply muriate of potash (MOP) or sulphate of potash split across the season','Prioritise potassium during berry-filling stage','Return husks/pulp compost to the field where possible']},
+  {cat:'nutrient', name:'Magnesium (Mg) Deficiency', sci:null,
+   symptoms:['Interveinal chlorosis on older leaves — a "herringbone" pattern with veins staying green','Leaves may bronze or drop prematurely'],
+   conditions:['Acidic sandy soils, or soils recently over-limed with calcium','Heavy potassium fertilisation without balancing magnesium'],
+   management:['Apply kieserite or dolomitic lime depending on soil pH','Foliar spray of magnesium sulphate (Epsom salts) for quick correction','Balance K:Mg ratio in fertiliser programme']},
+  {cat:'nutrient', name:'Iron (Fe) Deficiency', sci:null,
+   symptoms:['Interveinal chlorosis on YOUNG, upper leaves (veins stay green)','In severe cases whole young leaves turn pale yellow to almost white'],
+   conditions:['High soil pH (alkaline) limiting iron uptake','Waterlogged or compacted soils'],
+   management:['Improve drainage and soil aeration','Foliar application of chelated iron (Fe-EDDHA) for rapid greening','Avoid over-liming acidic soils']},
+  {cat:'nutrient', name:'Zinc (Zn) Deficiency', sci:null,
+   symptoms:['"Little leaf": small, narrow leaves in rosette clusters','Shortened internodes giving a bushy tip','Mottled interveinal chlorosis on young leaves'],
+   conditions:['High-pH or heavily limed soils','Soils with high phosphorus levels which suppress zinc uptake'],
+   management:['Foliar spray of zinc sulphate during flush growth','Avoid excessive liming','Include zinc in a balanced micronutrient programme']},
+  {cat:'nutrient', name:'Boron (B) Deficiency', sci:null,
+   symptoms:['Die-back of terminal shoots','"Witches broom" clusters of small distorted leaves at branch tips','Hook-shaped or curled young leaf tips','Poor flower and fruit set, deformed berries'],
+   conditions:['Sandy, leached, or drought-prone soils','Common in high-rainfall highland coffee zones'],
+   management:['Apply borax or a boron-fortified foliar feed in small, split doses (boron toxicity occurs easily)','Mulch to conserve soil moisture and reduce leaching']},
+
+  // PESTS
+  {cat:'pest', name:'Coffee Berry Borer', sci:'Hypothenemus hampei',
+   symptoms:['Small, round bore holes near the calyx (top) of berries','Frass (fine dust) at the entry hole','Hollowed-out or tunnelled beans when berries are opened'],
+   conditions:['Warm, humid conditions','Poor harvest sanitation leaving over-ripe or fallen berries in the field'],
+   management:['Strict "chapear" — pick all ripe and over-ripe berries, including fallen ones, at harvest','Deploy alcohol-based traps to monitor and mass-trap adults','Consider approved biological or targeted chemical control during peak flight if infestation is high']},
+  {cat:'pest', name:'Coffee Leaf Miner', sci:'Leucoptera spp.',
+   symptoms:['Irregular brown, papery blotch mines within the leaf','Mined leaves dry out and drop prematurely','Heavy infestations thin the canopy noticeably'],
+   conditions:['Dry, hot spells favour population build-up','Sun-exposed plots with little shade'],
+   management:['Introduce or conserve shade to moderate microclimate','Encourage natural parasitoid wasps by avoiding broad-spectrum insecticides','Remove and destroy heavily mined leaves where practical']},
+  {cat:'pest', name:'Green Scale / Coffee Scale', sci:'Coccus viridis',
+   symptoms:['Clusters of small green-olive, waxy scale insects on stems and leaf undersides','Sticky honeydew leading to black sooty mould on leaves','Ants actively tending the colonies'],
+   conditions:['Shaded, humid conditions','Ant presence protecting scale from natural enemies'],
+   management:['Control ant populations to expose scale to natural predators','Prune and remove heavily infested twigs','Encourage ladybird beetle populations; use targeted horticultural oil if severe']},
+  {cat:'pest', name:'Mealybug', sci:'Planococcus spp.',
+   symptoms:['White, cottony wax masses at leaf axils, nodes and berry clusters','Honeydew and sooty mould on affected surfaces','Distorted new growth in heavy infestations'],
+   conditions:['Warm, dry conditions','Ant-tended colonies protected from predators'],
+   management:['Manage ants (barriers or bait) to allow natural predators to act','Prune out heavily infested clusters and destroy them','Spot-treat with horticultural soap/oil where infestation is localised']},
+  {cat:'pest', name:'Coffee Aphid', sci:'Toxoptera aurantii',
+   symptoms:['Clusters of small dark aphids on young shoots and the underside of new leaves','Curling and distortion of new growth','Honeydew and sooty mould'],
+   conditions:['Flush growth periods after pruning or rain','Nearby ant activity'],
+   management:['Conserve ladybirds, lacewings and other natural predators','Prune out heavily colonised shoot tips','Use soap spray only on hotspots to avoid harming beneficial insects']},
+  {cat:'pest', name:'Root-Knot Nematode', sci:'Meloidogyne spp.',
+   symptoms:['Stunted, chlorotic bushes that wilt even in moist soil','Galled, swollen "knotted" roots when the root system is inspected','Patchy decline across a block rather than single bushes'],
+   conditions:['Sandy soils','Continuous coffee cropping without rotation or resistant rootstock'],
+   management:['Inspect roots of declining bushes to confirm before treating','Use nematode-resistant rootstock/varieties for replanting','Improve soil organic matter and consider fallow or rotation in badly affected patches']},
+
+  // DISEASES
+  {cat:'disease', name:'Coffee Leaf Rust', sci:'Hemileia vastatrix',
+   symptoms:['Orange-yellow powdery pustules on the underside of leaves','Corresponding yellow spots visible on the upper leaf surface','Premature leaf drop and defoliation in severe outbreaks'],
+   conditions:['Warm temperatures with prolonged leaf wetness','Dense canopies with poor airflow, weak plant nutrition'],
+   management:['Apply protectant copper-based fungicide ahead of rainy periods','Prune to open the canopy and improve airflow','Plant rust-resistant varieties where replanting is an option','Maintain balanced nutrition — stressed plants are more susceptible']},
+  {cat:'disease', name:'Coffee Berry Disease (CBD)', sci:'Colletotrichum kahawae',
+   symptoms:['Sunken, dark brown to black lesions on green (unripe) berries','Infected berries shrivel, blacken and mummify, often dropping early','Can also affect blossoms and young shoots'],
+   conditions:['Cool, wet highland conditions with frequent rain and mist','Susceptible varieties under high humidity'],
+   management:['Apply protectant fungicide sprays timed to flowering and berry development in high-risk seasons','Remove and destroy mummified berries to reduce inoculum','Favour CBD-resistant varieties in high-risk zones']},
+  {cat:'disease', name:'Brown Eye Spot (Cercospora)', sci:'Cercospora coffeicola',
+   symptoms:['Circular brown spots with a yellow halo and a lighter tan/grey centre on leaves','Similar sunken spots can appear on berries, affecting bean quality'],
+   conditions:['Nutrient-stressed plants, especially low nitrogen or potassium','Over-exposed, unshaded plots or nursery seedlings'],
+   management:['Correct underlying nutrient deficiencies first — this disease is often a stress indicator','Improve shade management','Apply copper-based fungicide on nursery seedlings or severe field cases']},
+  {cat:'disease', name:'Bacterial Blight of Coffee', sci:'Pseudomonas syringae pv. garcae',
+   symptoms:['Water-soaked lesions on leaves that turn dark brown to black','Blighted young shoots and dieback in cool, wet conditions','Can spread rapidly during cold, wet, windy weather'],
+   conditions:['Cool highland areas with wind-driven rain','Wounds from hail, frost or pruning cuts'],
+   management:['Prune out and destroy infected branches during dry weather','Avoid pruning or working in wet fields to limit spread','Apply copper-based bactericide as a protectant where the disease is established locally']},
+  {cat:'disease', name:'Fusarium Wilt (Coffee Wilt Disease)', sci:'Fusarium xylarioides',
+   symptoms:['One-sided wilting and dieback of branches','Leaves curl, yellow and drop while remaining attached to wilting twigs','Blue-black staining visible in the vascular tissue when a stem is cut'],
+   conditions:['Spread via infected planting material, tools and soil movement','Once established, persists in soil and plant debris'],
+   management:['Uproot and burn infected trees immediately — do not compost','Disinfect pruning tools between plants','Source certified disease-free planting material; avoid moving soil or tools between infected and clean plots']},
+  {cat:'disease', name:'Anthracnose', sci:'Colletotrichum spp.',
+   symptoms:['Dark, sunken lesions on ripe or wound-damaged berries','Similar lesions can appear on leaves following injury or stress','Distinct from CBD, which mainly attacks young green berries'],
+   conditions:['Wounds from insects, hail or handling','Warm, humid, wet conditions'],
+   management:['Handle berries carefully at harvest to reduce wounding','Remove and destroy affected berries and leaf litter','Apply copper-based fungicide if losses are significant']},
+];
+
+/* ======================= SYSTEM PROMPT ======================= */
+const SYSTEM_PROMPT = `You are an expert coffee agronomist and plant pathologist specialising in Coffea arabica and Coffea canephora (robusta), with deep expertise in nutrient deficiency diagnosis, entomology (coffee pests) and plant pathology (coffee diseases) across major coffee-growing regions. A field agronomist is showing you a photo taken on a coffee farm — it may show leaves, branches, cherries/berries, roots, or a whole bush.
+
+Analyze the visual evidence carefully and identify the single most likely condition.
+
+Respond with ONLY a valid JSON object — no markdown code fences, no preamble, no text outside the JSON — matching exactly this schema:
+{
+ "category": "nutrient_deficiency" | "pest" | "disease" | "healthy" | "inconclusive",
+ "name": string,
+ "scientific_name": string or null,
+ "confidence": "low" | "medium" | "high",
+ "severity": "none" | "mild" | "moderate" | "severe",
+ "symptoms_observed": [string, ...],
+ "likely_causes": [string, ...],
+ "recommended_actions": [string, ...],
+ "prevention_tips": [string, ...],
+ "differential_notes": string,
+ "farmer_summary": string
+}
+Keep each array to at most 4 concise, field-practical items. If the image does not clearly show a coffee plant, or is too unclear to assess, use category "inconclusive" and explain why in differential_notes. Do not include any text outside the JSON object.`;
+
+/* ======================= STATE ======================= */
+const state = {
+  activeTab: 'scan',
+  image: null,      // {base64, mediaType, thumb}
+  loading: false,
+  guideFilter: 'all',
+};
+
+/* ======================= UTIL ======================= */
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+}
+function listItems(arr){
+  if(!arr || !arr.length) return '';
+  return '<ul>' + arr.map(i => `<li>${escapeHtml(i)}</li>`).join('') + '</ul>';
+}
+function catLabel(cat){
+  return {nutrient_deficiency:'Nutrient Deficiency', pest:'Pest', disease:'Disease', healthy:'Healthy', inconclusive:'Inconclusive'}[cat] || cat;
+}
+
+/* ======================= TABS ======================= */
+document.getElementById('tabs').addEventListener('click', e => {
+  const btn = e.target.closest('.tab-btn');
+  if(!btn) return;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const tab = btn.dataset.tab;
+  state.activeTab = tab;
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + tab).classList.add('active');
+  if(tab === 'history') renderHistory();
+  if(tab === 'notes') renderNotes();
+});
+
+/* console clock */
+function tickClock(){
+  const el = document.getElementById('consoleClock');
+  const now = new Date();
+  el.textContent = 'STATION READY · ' + now.toLocaleDateString(undefined,{month:'short',day:'2-digit',year:'numeric'});
+}
+tickClock();
+
+/* ======================= UPLOAD / DROPZONE ======================= */
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const clearBtn = document.getElementById('clearBtn');
+
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); fileInput.click(); } });
+['dragover','dragenter'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('drag'); }));
+['dragleave','drop'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove('drag'); }));
+dropzone.addEventListener('drop', e => {
+  const file = e.dataTransfer.files[0];
+  if(file) handleFile(file);
+});
+fileInput.addEventListener('change', e => {
+  const file = e.target.files[0];
+  if(file) handleFile(file);
+});
+clearBtn.addEventListener('click', () => {
+  state.image = null;
+  fileInput.value = '';
+  resetDropzone();
+  analyzeBtn.disabled = true;
+  resetReadout();
+});
+
+function resetDropzone(){
+  document.getElementById('dzContent').innerHTML = `
+      <svg class="dz-icon" width="42" height="42" viewBox="0 0 42 42" fill="none">
+        <rect x="4" y="10" width="34" height="24" rx="4" stroke="#F1EAD6" stroke-width="1.6"/>
+        <circle cx="21" cy="22" r="7" stroke="#BF8B2E" stroke-width="1.6"/>
+        <path d="M15 10 L18 6 H24 L27 10" stroke="#F1EAD6" stroke-width="1.6"/>
+      </svg>
+      <div class="dz-title">Drop a photo here, or tap to choose</div>
+      <div class="dz-sub">Leaves, berries, branches or whole bush · JPG/PNG · camera supported on mobile</div>`;
+}
+function resetReadout(){
+  document.getElementById('readout').innerHTML = `
+    <div class="readout-empty">
+      <svg width="34" height="34" viewBox="0 0 34 34" fill="none" style="margin-bottom:8px;">
+        <path d="M17 4 L17 30 M4 17 L30 17" stroke="#7A5C3E" stroke-width="1.3" stroke-dasharray="2 4"/>
+        <circle cx="17" cy="17" r="13" stroke="#7A5C3E" stroke-width="1.3"/>
+      </svg>
+      <div>No scan yet. Load a photo and run diagnosis to see the field readout here.</div>
+    </div>`;
+}
+
+function handleFile(file){
+  if(!file.type.startsWith('image/')){ alert('Please choose an image file.'); return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      // resize for the analysis payload
+      const maxDim = 1024;
+      let {width, height} = img;
+      if(width > maxDim || height > maxDim){
+        const scale = maxDim / Math.max(width, height);
+        width = Math.round(width * scale);
+        height = Math.round(height * scale);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width; canvas.height = height;
+      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      const base64 = dataUrl.split(',')[1];
+
+      // small thumb for history
+      const tCanvas = document.createElement('canvas');
+      const tDim = 120;
+      const tScale = tDim / Math.max(img.width, img.height);
+      tCanvas.width = Math.round(img.width * tScale);
+      tCanvas.height = Math.round(img.height * tScale);
+      tCanvas.getContext('2d').drawImage(img, 0, 0, tCanvas.width, tCanvas.height);
+      const thumb = tCanvas.toDataURL('image/jpeg', 0.6);
+
+      state.image = { base64, mediaType: 'image/jpeg', thumb, previewUrl: dataUrl };
+      document.getElementById('dzContent').innerHTML = `<img src="${dataUrl}" alt="Uploaded coffee plant photo">`;
+      analyzeBtn.disabled = false;
+      resetReadout();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+/* ======================= ANALYZE ======================= */
+analyzeBtn.addEventListener('click', analyzeImage);
+
+async function analyzeImage(){
+  if(!state.image || state.loading) return;
+  state.loading = true;
+  analyzeBtn.disabled = true;
+  document.getElementById('readout').innerHTML = `
+    <div class="readout-loading">
+      <div><span class="pulse-dot"></span>READING SYMPTOMS…</div>
+      <div style="margin-top:6px;opacity:.7;">Cross-checking nutrient, pest &amp; disease signatures</div>
+    </div>`;
+
+  try{
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1000,
+        system: SYSTEM_PROMPT,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: state.image.mediaType, data: state.image.base64 } },
+            { type: 'text', text: 'Analyze this coffee plant photo and return the diagnosis JSON as instructed.' }
+          ]
+        }]
+      })
+    });
+    const data = await response.json();
+    if(data.error) throw new Error(data.error.message || 'API error');
+    const textBlock = (data.content || []).find(b => b.type === 'text');
+    if(!textBlock) throw new Error('No response text received.');
+    let raw = textBlock.text.trim();
+    raw = raw.replace(/^```json/i,'').replace(/^```/,'').replace(/```$/,'').trim();
+    const parsed = JSON.parse(raw);
+    renderReadout(parsed);
+    await saveToHistory(parsed);
+  }catch(err){
+    document.getElementById('readout').innerHTML = `
+      <div class="error-box">
+        <strong>Scan could not complete.</strong><br>${escapeHtml(err.message || String(err))}
+      </div>`;
+  }finally{
+    state.loading = false;
+    analyzeBtn.disabled = false;
+  }
+}
+
+function renderReadout(d){
+  const cat = d.category || 'inconclusive';
+  const catClass = 'cat-' + cat;
+  document.getElementById('readout').innerHTML = `
+    <div class="stamp ${catClass}">${catLabel(cat)}</div>
+    <div class="readout-title">${escapeHtml(d.name || 'Unspecified')}</div>
+    ${d.scientific_name ? `<div class="readout-sci">${escapeHtml(d.scientific_name)}</div>` : ''}
+    <div class="readout-metrics">
+      <div>CONFIDENCE<b>${escapeHtml(d.confidence || '—')}</b></div>
+      <div>SEVERITY<b>${escapeHtml(d.severity || '—')}</b></div>
+    </div>
+    ${d.symptoms_observed && d.symptoms_observed.length ? `<div class="readout-block"><h4>Symptoms observed</h4>${listItems(d.symptoms_observed)}</div>` : ''}
+    ${d.likely_causes && d.likely_causes.length ? `<div class="readout-block"><h4>Likely causes</h4>${listItems(d.likely_causes)}</div>` : ''}
+    ${d.recommended_actions && d.recommended_actions.length ? `<div class="readout-block"><h4>Recommended actions</h4>${listItems(d.recommended_actions)}</div>` : ''}
+    ${d.prevention_tips && d.prevention_tips.length ? `<div class="readout-block"><h4>Prevention</h4>${listItems(d.prevention_tips)}</div>` : ''}
+    ${d.differential_notes ? `<div class="readout-block"><h4>Notes / caveats</h4><p style="font-size:.85rem;margin:0;">${escapeHtml(d.differential_notes)}</p></div>` : ''}
+    ${d.farmer_summary ? `<div class="farmer-note"><strong>To relay to the farmer:</strong> ${escapeHtml(d.farmer_summary)}</div>` : ''}
+  `;
+}
+
+/* ======================= STORAGE HELPERS ======================= */
+async function getIndex(key){
+  try{
+    const res = await window.storage.get(key, false);
+    return res ? JSON.parse(res.value) : [];
+  }catch(e){ return []; }
+}
+async function setIndex(key, arr){
+  try{ await window.storage.set(key, JSON.stringify(arr), false); }catch(e){ console.error('storage set failed', e); }
+}
+
+/* ---- History ---- */
+async function saveToHistory(diagnosis){
+  const id = 'scan_' + Date.now();
+  const entry = { id, timestamp: Date.now(), thumb: state.image.thumb, diagnosis };
+  try{
+    await window.storage.set(id, JSON.stringify(entry), false);
+    const idx = await getIndex('history_index');
+    idx.unshift(id);
+    await setIndex('history_index', idx.slice(0, 100));
+  }catch(e){ console.error('Could not save scan to history', e); }
+}
+
+async function renderHistory(){
+  const list = document.getElementById('historyList');
+  list.innerHTML = '<div class="empty-state">Loading history…</div>';
+  const idx = await getIndex('history_index');
+  if(!idx.length){
+    list.innerHTML = `<div class="empty-state">
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="17" stroke="#7A5C3E" stroke-width="1.4"/><path d="M20 12v9l6 4" stroke="#7A5C3E" stroke-width="1.4"/></svg>
+      <div>No scans yet. Diagnoses you run will be logged here.</div></div>`;
+    return;
+  }
+  const entries = [];
+  for(const id of idx){
+    try{
+      const res = await window.storage.get(id, false);
+      if(res) entries.push(JSON.parse(res.value));
+    }catch(e){ /* skip missing */ }
+  }
+  list.innerHTML = entries.map(en => {
+    const d = en.diagnosis || {};
+    const date = new Date(en.timestamp).toLocaleString(undefined,{month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+    return `<div class="history-item">
+      <img class="history-thumb" src="${en.thumb || ''}" alt="">
+      <div class="history-info">
+        <h4>${escapeHtml(d.name || 'Unspecified')} <span class="stamp cat-${d.category || 'inconclusive'}" style="transform:none;padding:1px 6px;font-size:.62rem;">${catLabel(d.category)}</span></h4>
+        <span>${date} · confidence: ${escapeHtml(d.confidence||'—')} · severity: ${escapeHtml(d.severity||'—')}</span>
+      </div>
+      <button class="btn btn-sm btn-danger" data-del-history="${en.id}">Delete</button>
+    </div>`;
+  }).join('');
+
+  list.querySelectorAll('[data-del-history]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.delHistory;
+      try{ await window.storage.delete(id, false); }catch(e){}
+      const idx2 = await getIndex('history_index');
+      await setIndex('history_index', idx2.filter(x => x !== id));
+      renderHistory();
+    });
+  });
+}
+
+/* ---- Notes ---- */
+document.getElementById('noteForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const title = document.getElementById('noteTitle').value.trim();
+  const category = document.getElementById('noteCategory').value;
+  const body = document.getElementById('noteBody').value.trim();
+  const tags = document.getElementById('noteTags').value.split(',').map(t => t.trim()).filter(Boolean);
+  if(!title || !body) return;
+  const id = 'note_' + Date.now();
+  const note = { id, title, category, body, tags, createdAt: Date.now() };
+  try{
+    await window.storage.set(id, JSON.stringify(note), false);
+    const idx = await getIndex('notes_index');
+    idx.unshift(id);
+    await setIndex('notes_index', idx);
+  }catch(e){ console.error('Could not save note', e); }
+  e.target.reset();
+  renderNotes();
+});
+
+async function renderNotes(){
+  const list = document.getElementById('noteList');
+  list.innerHTML = '<div class="empty-state">Loading notes…</div>';
+  const idx = await getIndex('notes_index');
+  if(!idx.length){
+    list.innerHTML = `<div class="empty-state">
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none"><rect x="8" y="6" width="24" height="30" rx="2" stroke="#7A5C3E" stroke-width="1.4"/><path d="M13 14h14M13 20h14M13 26h9" stroke="#7A5C3E" stroke-width="1.4"/></svg>
+      <div>No training notes yet. Write your first note for farmers using the form.</div></div>`;
+    return;
+  }
+  const notes = [];
+  for(const id of idx){
+    try{
+      const res = await window.storage.get(id, false);
+      if(res) notes.push(JSON.parse(res.value));
+    }catch(e){}
+  }
+  list.innerHTML = notes.map(n => {
+    const date = new Date(n.createdAt).toLocaleDateString(undefined,{month:'short',day:'2-digit',year:'numeric'});
+    return `<div class="note-card">
+      <div class="note-card-head">
+        <div>
+          <h3>${escapeHtml(n.title)}</h3>
+          <div class="note-meta">${escapeHtml(n.category)} · ${date}${n.tags && n.tags.length ? ' · ' + n.tags.map(escapeHtml).join(', ') : ''}</div>
+        </div>
+      </div>
+      <div class="note-body">${escapeHtml(n.body)}</div>
+      <div class="note-actions">
+        <button class="btn btn-sm btn-dark" data-print="${n.id}">Print / export</button>
+        <button class="btn btn-sm btn-danger" data-del-note="${n.id}">Delete</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  list.querySelectorAll('[data-del-note]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.delNote;
+      try{ await window.storage.delete(id, false); }catch(e){}
+      const idx2 = await getIndex('notes_index');
+      await setIndex('notes_index', idx2.filter(x => x !== id));
+      renderNotes();
+    });
+  });
+  list.querySelectorAll('[data-print]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const note = notes.find(n => n.id === btn.dataset.print);
+      if(!note) return;
+      const w = window.open('', '_blank');
+      w.document.write(`<html><head><title>${escapeHtml(note.title)}</title>
+        <style>body{font-family:sans-serif;padding:40px;max-width:640px;margin:auto;line-height:1.6;}
+        h1{font-size:1.4rem;} .meta{color:#666;font-size:.85rem;margin-bottom:20px;} p{white-space:pre-wrap;}</style>
+        </head><body><h1>${escapeHtml(note.title)}</h1>
+        <div class="meta">${escapeHtml(note.category)} · ${new Date(note.createdAt).toLocaleDateString()}</div>
+        <p>${escapeHtml(note.body)}</p></body></html>`);
+      w.document.close();
+      w.print();
+    });
+  });
+}
+
+/* ======================= FIELD GUIDE RENDER ======================= */
+function renderGuide(){
+  const grid = document.getElementById('guideGrid');
+  const items = state.guideFilter === 'all' ? GUIDE_DATA : GUIDE_DATA.filter(g => g.cat === state.guideFilter);
+  const icons = {
+    nutrient: `<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 3c-4 2-4 6 0 7 4 1 4 5 0 7" stroke="#BF8B2E" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+    pest: `<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><ellipse cx="10" cy="11" rx="4" ry="6" stroke="#A32F39" stroke-width="1.5"/><path d="M6 8 L2 6M6 14 L2 16M14 8 L18 6M14 14 L18 16M10 5V2" stroke="#A32F39" stroke-width="1.3" stroke-linecap="round"/></svg>`,
+    disease: `<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2C6 6 3 9 3 13a7 7 0 0014 0c0-4-3-7-7-11z" stroke="#7A2B4E" stroke-width="1.5"/><circle cx="9" cy="12" r="1.4" fill="#7A2B4E"/><circle cx="12" cy="9" r="1" fill="#7A2B4E"/></svg>`,
+  };
+  grid.innerHTML = items.map(g => `
+    <div class="guide-card cat-${g.cat}">
+      <div class="card-top">
+        <div class="card-icon">${icons[g.cat]}</div>
+        <div>
+          <h3>${escapeHtml(g.name)}</h3>
+          ${g.sci ? `<div class="sci">${escapeHtml(g.sci)}</div>` : ''}
+        </div>
+      </div>
+      <div class="tag">${g.cat === 'nutrient' ? 'Nutrient deficiency' : g.cat === 'pest' ? 'Pest' : 'Disease'}</div>
+      <details>
+        <summary>Symptoms &amp; management</summary>
+        <h5>What to look for</h5>${listItems(g.symptoms)}
+        <h5>Favourable conditions</h5>${listItems(g.conditions)}
+        <h5>Management</h5>${listItems(g.management)}
+      </details>
+    </div>
+  `).join('');
+}
+
+document.getElementById('guideFilters').addEventListener('click', e => {
+  const chip = e.target.closest('.chip');
+  if(!chip) return;
+  document.querySelectorAll('#guideFilters .chip').forEach(c => c.classList.remove('active'));
+  chip.classList.add('active');
+  state.guideFilter = chip.dataset.filter;
+  renderGuide();
+});
+
+/* ======================= INIT ======================= */
+renderGuide();
+</script>
+</body>
+</html>
